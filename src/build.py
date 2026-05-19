@@ -1,8 +1,49 @@
-Import("env")
+"""Pull the OpenBLT library + STM32G4 port into the build directly from the ../openblt submodule.
 
-board = DefaultEnvironment().BoardConfig()
+Rationale: keep the moteus bootloader a near-verbatim mirror of upstream Feaser OpenBLT, with
+no copies of openblt/Target/Source/** living in this project (which would inevitably drift).
+The only files in this project are the ones a Feaser demo would carry (main.c, blt_conf.h,
+hooks.c, led.c, led.h, flash_layout.c, stm32g4xx_hal_conf.h, linker script).
 
-env['BUILD_FLAGS'].append('-DBOARD_F_CPU=' + env['BOARD_F_CPU'])
+This script:
+  - Adds ../openblt/Target/Source and ../openblt/Target/Source/ARMCM4_STM32G4 to CPPPATH so the
+    openblt headers (boot.h, com.h, flash.h, ...) resolve.
+  - Calls env.BuildSources() to compile *.c under those two directories plus the GCC subport
+    (cpu_comp.c). Feature-disabled translation units (e.g. mb.c, net.c when Modbus / ENET are
+    off in blt_conf.h) compile to empty objects — same behaviour as upstream's wildcard make.
+"""
 
-maximum_flash_size = int(board.get("upload.maximum_size") / 1024)
-env['BUILD_FLAGS'].append('-DSTM32_FLASH_SIZE=' + str(maximum_flash_size))
+from __future__ import annotations
+
+import os
+
+Import("env")  # type: ignore[name-defined]
+
+_PROJECT_DIR = env["PROJECT_DIR"]  # type: ignore[name-defined]
+_OPENBLT_SRC = os.path.abspath(os.path.join(_PROJECT_DIR, "..", "openblt", "Target", "Source"))
+_OPENBLT_G4 = os.path.join(_OPENBLT_SRC, "ARMCM4_STM32G4")
+_OPENBLT_G4_GCC = os.path.join(_OPENBLT_G4, "GCC")
+
+if not os.path.isdir(_OPENBLT_SRC):
+    raise SystemExit(
+        f"build.py: openblt submodule missing at {_OPENBLT_SRC}.\n"
+        "Run `git submodule update --init` in the repo root."
+    )
+
+env.Append(CPPPATH=[_OPENBLT_SRC, _OPENBLT_G4])  # type: ignore[name-defined]
+
+env.BuildSources(  # type: ignore[name-defined]
+    os.path.join("$BUILD_DIR", "openblt"),
+    _OPENBLT_SRC,
+    src_filter=["+<*.c>"],
+)
+env.BuildSources(  # type: ignore[name-defined]
+    os.path.join("$BUILD_DIR", "openblt_armg4"),
+    _OPENBLT_G4,
+    src_filter=["+<*.c>"],
+)
+env.BuildSources(  # type: ignore[name-defined]
+    os.path.join("$BUILD_DIR", "openblt_armg4_gcc"),
+    _OPENBLT_G4_GCC,
+    src_filter=["+<*.c>"],
+)

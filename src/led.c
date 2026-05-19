@@ -1,103 +1,88 @@
 /************************************************************************************//**
-* \file         Demo/_template/Boot/led.c
-* \brief        LED driver source file.
-* \ingroup      Boot__template
-* \internal
-*----------------------------------------------------------------------------------------
-*                          C O P Y R I G H T
-*----------------------------------------------------------------------------------------
-*   Copyright (c) 2019  by Feaser    http://www.feaser.com    All rights reserved
-*
-*----------------------------------------------------------------------------------------
-*                            L I C E N S E
-*----------------------------------------------------------------------------------------
-* This file is part of OpenBLT. OpenBLT is free software: you can redistribute it and/or
-* modify it under the terms of the GNU General Public License as published by the Free
-* Software Foundation, either version 3 of the License, or (at your option) any later
-* version.
-*
-* OpenBLT is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY;
-* without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR
-* PURPOSE. See the GNU General Public License for more details.
-*
-* You have received a copy of the GNU General Public License along with OpenBLT. It
-* should be located in ".\Doc\license.html". If not, contact Feaser to obtain a copy.
-*
-* \endinternal
+* \file         led.c
+* \brief        LED driver source file (moteus-controller bootloader).
+* \details      Mirrors openblt/Target/Demo/ARMCM4_STM32G4_Nucleo_G431RB_GCC/Boot/led.c.
+*               Heartbeat pin retargeted from the Nucleo LD2 (PA5) to PC2 — the
+*               general-purpose digital output the moteus firmware uses for status
+*               (see firmware/src/main.cpp pinMode(PC2, OUTPUT)).
 ****************************************************************************************/
 
+#include "boot.h"
+#include "led.h"
+#include "stm32g4xx.h"
+#include "stm32g4xx_ll_bus.h"
+#include "stm32g4xx_ll_gpio.h"
+
+
 /****************************************************************************************
-* Include files
+* Macro definitions
 ****************************************************************************************/
-#include "openblt/boot.h"                                /* bootloader generic header          */
-#include "led.h"                                 /* module header                      */
+#define LED_GPIO_PORT      GPIOC
+#define LED_GPIO_PIN       LL_GPIO_PIN_2
 
 
 /****************************************************************************************
 * Local data declarations
 ****************************************************************************************/
-/** \brief Holds the desired LED blink interval time. */
+/** \brief Desired LED toggle interval in milliseconds. */
 static blt_int16u ledBlinkIntervalMs;
 
 
 /************************************************************************************//**
 ** \brief     Initializes the LED blink driver.
-** \param     interval_ms Specifies the desired LED blink interval time in milliseconds.
-** \return    none.
-**
+** \param     interval_ms Desired LED blink interval time in milliseconds.
 ****************************************************************************************/
 void LedBlinkInit(blt_int16u interval_ms)
 {
-  /* TODO ##Boot Configure the GPIO pin that the LED is connected to, as a digital output
-   * and make sure the LED is turned off after this configuration.
-   */
+  LL_GPIO_InitTypeDef GPIO_InitStruct = {0};
 
-  /* store the interval time between LED toggles */
+  /* HAL_MspInit already enables GPIOC's clock and configures PC13 as input for the
+   * (currently disabled) backdoor-entry button hook. We add PC2 as a digital output here.
+   */
+  GPIO_InitStruct.Pin = LED_GPIO_PIN;
+  GPIO_InitStruct.Mode = LL_GPIO_MODE_OUTPUT;
+  GPIO_InitStruct.Speed = LL_GPIO_SPEED_FREQ_LOW;
+  GPIO_InitStruct.OutputType = LL_GPIO_OUTPUT_PUSHPULL;
+  GPIO_InitStruct.Pull = LL_GPIO_PULL_NO;
+  LL_GPIO_Init(LED_GPIO_PORT, &GPIO_InitStruct);
+  LL_GPIO_ResetOutputPin(LED_GPIO_PORT, LED_GPIO_PIN);
+
   ledBlinkIntervalMs = interval_ms;
 } /*** end of LedBlinkInit ***/
 
 
 /************************************************************************************//**
-** \brief     Task function for blinking the LED as a fixed timer interval.
-** \return    none.
-**
+** \brief     Task function for blinking the LED at a fixed timer interval.
 ****************************************************************************************/
 void LedBlinkTask(void)
 {
-  static blt_bool ledOn = BLT_FALSE;
+  static blt_bool   ledOn = BLT_FALSE;
   static blt_int32u nextBlinkEvent = 0;
 
-  /* check for blink event */
   if (TimerGet() >= nextBlinkEvent)
   {
-    /* toggle the LED state */
     if (ledOn == BLT_FALSE)
     {
       ledOn = BLT_TRUE;
-      /* TODO ##Boot Turn the LED on. */
+      LL_GPIO_SetOutputPin(LED_GPIO_PORT, LED_GPIO_PIN);
     }
     else
     {
       ledOn = BLT_FALSE;
-      /* TODO ##Boot Turn the LED off. */
+      LL_GPIO_ResetOutputPin(LED_GPIO_PORT, LED_GPIO_PIN);
     }
-    /* schedule the next blink event */
     nextBlinkEvent = TimerGet() + ledBlinkIntervalMs;
   }
 } /*** end of LedBlinkTask ***/
 
 
 /************************************************************************************//**
-** \brief     Cleans up the LED blink driver. This is intended to be used upon program
-**            exit.
-** \return    none.
-**
+** \brief     Cleans up the LED blink driver (turns the LED off). Called before handing
+**            control to the user program.
 ****************************************************************************************/
 void LedBlinkExit(void)
 {
-  /* TODO ##Boot Turn the LED off and reset the GPIO pin configuration that was
-   * configured to drive the LED.
-   */
+  LL_GPIO_ResetOutputPin(LED_GPIO_PORT, LED_GPIO_PIN);
 } /*** end of LedBlinkExit ***/
 
 
