@@ -34,8 +34,16 @@
 ****************************************************************************************/
 #define BOOT_COM_CAN_ENABLE              (1)
 #define BOOT_COM_CAN_BAUDRATE            (1000000)
-#define BOOT_COM_CAN_TX_MSG_ID           (0x7E1)
-#define BOOT_COM_CAN_RX_MSG_ID           (0x667)
+/* Per-board XCP ids, resolved at runtime from the STM32 UID so multiple boards can share
+ * one CAN bus without their bootloaders colliding. can.c reads these macros into locals
+ * inside CanInit / CanTransmitPacket / CanReceivePacket at runtime, so resolving them to
+ * function calls is safe (no upstream can.c change). Implemented in src/board_can_id.c;
+ * formula shared with the moteus app via ../firmware/include/moteus_can_id.h.
+ * Legacy fixed ids were TX=0x7E1, RX=0x667 (i.e. slots 0xE1 / 0x67 under this scheme). */
+extern unsigned long BootCanTxMsgId(void);  /* bootloader -> host (0x7xx) */
+extern unsigned long BootCanRxMsgId(void);  /* host -> bootloader (0x6xx) */
+#define BOOT_COM_CAN_TX_MSG_ID           (BootCanTxMsgId())
+#define BOOT_COM_CAN_RX_MSG_ID           (BootCanRxMsgId())
 #define BOOT_COM_CAN_TX_MAX_DATA         (64)
 #define BOOT_COM_CAN_RX_MAX_DATA         (64)
 #define BOOT_COM_CAN_FD_ENABLE           (1)

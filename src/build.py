@@ -30,7 +30,17 @@ if not os.path.isdir(_OPENBLT_SRC):
         "Run `git submodule update --init` in the repo root."
     )
 
-env.Append(CPPPATH=[_OPENBLT_SRC, _OPENBLT_G4])  # type: ignore[name-defined]
+# Per-board CAN ids are derived from the same shared header the moteus application uses, so
+# the bootloader and app always agree (see src/board_can_id.c and src/blt_conf.h).
+_FIRMWARE_INC = os.path.abspath(os.path.join(_PROJECT_DIR, "..", "firmware", "include"))
+if not os.path.isfile(os.path.join(_FIRMWARE_INC, "moteus_can_id.h")):
+    raise SystemExit(
+        f"build.py: shared header moteus_can_id.h missing in {_FIRMWARE_INC}.\n"
+        "The bootloader derives its per-board CAN ids from ../firmware/include/moteus_can_id.h "
+        "(checked out as a sibling of this project in moteus-controller)."
+    )
+
+env.Append(CPPPATH=[_OPENBLT_SRC, _OPENBLT_G4, _FIRMWARE_INC])  # type: ignore[name-defined]
 
 env.BuildSources(  # type: ignore[name-defined]
     os.path.join("$BUILD_DIR", "openblt"),
