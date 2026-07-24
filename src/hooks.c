@@ -91,6 +91,36 @@ void CopInitHook(void)
 } /*** end of CopInitHook ***/
 
 
+#if (BOOT_COM_CAN_ENABLE > 0)
+/************************************************************************************//**
+** \brief     Recovers the FDCAN controller from a bus-off condition.
+** \details   Heavy CAN-bus contention during a multi-board upload (the other controllers
+**            still streaming telemetry on the shared bus) can drive this node into bus-off.
+**            On bus-off the STM32 FDCAN hardware sets CCCR.INIT and halts all bus activity;
+**            unlike bxCAN there is no automatic bus-off management (no ABOM bit), and
+**            OpenBLT's stock can.c never clears it. The bootloader would then go silent and
+**            the host's reconnect/flash would hang indefinitely. Clearing CCCR.INIT starts
+**            the controller's bus-off recovery sequence (it resumes after 129 x 11 recessive
+**            bits); the existing bit timing, filters and FIFO config are preserved, so no
+**            full re-init is needed. Called from CopServiceHook(), i.e. once per BootTask()
+**            iteration, so recovery happens within a loop or two of going bus-off.
+** \return    none.
+**
+****************************************************************************************/
+static void CanBusOffRecover(void)
+{
+  /* Only act when actually bus-off (PSR.BO) and the controller has halted (CCCR.INIT set by
+   * hardware). While the recovery sequence is in progress INIT is already clear, so this
+   * leaves it alone and writes INIT=0 exactly once per bus-off event.
+   */
+  if (((FDCAN1->PSR & FDCAN_PSR_BO) != 0U) && ((FDCAN1->CCCR & FDCAN_CCCR_INIT) != 0U))
+  {
+    FDCAN1->CCCR &= ~FDCAN_CCCR_INIT;
+  }
+} /*** end of CanBusOffRecover ***/
+#endif /* BOOT_COM_CAN_ENABLE > 0 */
+
+
 /************************************************************************************//**
 ** \brief     Callback that gets called at the end of the internal COP driver
 **            service routine. This gets called upon initialization and during
@@ -101,6 +131,12 @@ void CopInitHook(void)
 ****************************************************************************************/
 void CopServiceHook(void)
 {
+#if (BOOT_COM_CAN_ENABLE > 0)
+  /* recover the CAN controller if bus contention drove it into bus-off, otherwise the
+   * bootloader goes silent and the host upload hangs.
+   */
+  CanBusOffRecover();
+#endif
   /* run the LED blink task. this is a better place to do it than in the main() program
    * loop. certain operations such as flash erase can take a long time, which would cause
    * a blink interval to be skipped. this function is also called during such operations,
