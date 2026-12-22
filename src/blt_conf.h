@@ -6,7 +6,7 @@
 *                 - BOOT_CPU_XTAL_SPEED_KHZ reflects the HSI (16 MHz); this board has no HSE.
 *                 - BOOT_CPU_SYSTEM_SPEED_KHZ = 170 000; SystemClock_Config in main.c sets
 *                   the actual PLL to match.
-*                 - CAN-FD is enabled with 1 Mbit/s nominal and 5 Mbit/s BRS (matches the
+*                 - CAN-FD is enabled with 1 Mbit/s without BRS (matches the
 *                   moteus application's fdcanusb pipe and openblt_host_upload.py).
 *                 - RS232 disabled (no UART pin pair is routed for bootloader use on this board).
 *                 - Custom flash layout (src/flash_layout.c) reserves 20 KB for the bootloader
@@ -47,7 +47,8 @@ extern unsigned long BootCanRxMsgId(void);  /* host -> bootloader (0x6xx) */
 #define BOOT_COM_CAN_TX_MAX_DATA         (64)
 #define BOOT_COM_CAN_RX_MAX_DATA         (64)
 #define BOOT_COM_CAN_FD_ENABLE           (1)
-#define BOOT_COM_CAN_FD_BRS_BAUDRATE     (5000000)
+/* OpenBLT uses zero to keep CAN FD at the MAX3051 nominal rate. */
+#define BOOT_COM_CAN_FD_BRS_BAUDRATE     (0)
 #define BOOT_COM_CAN_CHANNEL_INDEX       (0)
 
 #define BOOT_COM_RS232_ENABLE            (0)
@@ -83,5 +84,6 @@ extern unsigned long BootCanRxMsgId(void);  /* host -> bootloader (0x6xx) */
 ****************************************************************************************/
 #define BOOT_EVENTS_ENABLE               (0)
 #define BOOT_XCP_SEED_KEY_ENABLE         (0)
+#define BOOT_XCP_PACKET_RECEIVED_HOOK    (1)
 
 #endif /* BLT_CONF_H */

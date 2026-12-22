@@ -12,6 +12,7 @@
 *****************************************************************************************/
 
 #include "boot.h"
+#include "boot_session.h"
 #include "stm32g4xx.h"
 #include "stm32g4xx_ll_pwr.h"
 #include "stm32g4xx_ll_rcc.h"
@@ -40,6 +41,7 @@ int main(void)
   while (1)
   {
     BootTask();
+    BootSessionTask();
   }
 
   return 0;
